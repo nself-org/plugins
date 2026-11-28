@@ -29,13 +29,17 @@ func TestHostedDecisionMatrix(t *testing.T) {
 		{"absent young", nil, nil, t0.Add(-10 * s), Wait, ReasonAbsent},
 		{"absent old", nil, nil, t0.Add(-40 * s), HandOver, ReasonAbsentLong},
 		{"cancelled", []CheckRun{run("completed", "cancelled", t0, t0)}, nil, t0, HandOver, ReasonCancelled},
+		{"billing blocked", []CheckRun{run("completed", "failure", t0, t0)}, nil, t0, HandOver, ReasonBilling},
 		{"api error", nil, errBoom, t0.Add(-time.Hour), HandOver, ReasonAPIError},
 		{"other app ignored", []CheckRun{{ID: 9, Name: DefaultContext, AppID: 1, Status: "completed", Conclusion: "success"}}, nil, t0.Add(-time.Hour), HandOver, ReasonAbsentLong},
 		{"other name ignored", []CheckRun{{ID: 9, Name: "nself-ci/gates", AppID: GitHubActionsAppID, Status: "completed", Conclusion: "success"}}, nil, t0.Add(-time.Hour), HandOver, ReasonAbsentLong},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			f := &fakeFunnel{runs: c.runs, err: c.err}
+			f := &fakeFunnel{runs: c.runs, err: c.err, notes: map[int64][]string{}}
+			if c.reason == ReasonBilling {
+				f.notes[7] = []string{billingText}
+			}
 			got := observer(t, f, Config{}, t0).Decide(context.Background(), "abc", c.pushed)
 			if got.Decision != c.want || got.Reason != c.reason {
 				t.Fatalf("got %s/%s, want %s/%s", got.Decision, got.Reason, c.want, c.reason)

@@ -33,6 +33,7 @@ const (
 	ReasonAbsent      = "hosted.absent"
 	ReasonAbsentLong  = "hosted.absent_timeout"
 	ReasonCancelled   = "hosted.cancelled"
+	ReasonNotRun      = "hosted.not_run"
 	ReasonBilling     = "hosted.billing_blocked"
 	ReasonAPIError    = "hosted.api_error"
 	ReasonUnavailable = "hosted.unavailable"

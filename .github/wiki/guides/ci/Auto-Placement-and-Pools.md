@@ -86,10 +86,10 @@ git status --porcelain
 
 ## Hosted tier and billing-blocked behaviour
 
-Under `auto`, the hosted tier reads the result of the repository's own hosted workflow run and chooses one of three things: use that result, wait for it, or hand the commit to local nodes. A red hosted result stays red. The timers (`hosted.queued_sec`, `hosted.running_sec`) bound the wait. nSelf never plans paid GitHub minutes.
+Under `auto`, the hosted tier reads the result of the repository's own hosted workflow run and chooses one of three things: use that result, wait for it, or hand the commit to local nodes. A red hosted result stays red. A hosted run that ends skipped or neutral checked nothing, so the commit goes to local nodes. The timers (`hosted.queued_sec`, `hosted.running_sec`) bound the wait. nSelf never plans paid GitHub minutes.
 
 The operator key `hosted.mode` is `off`, `free` or `paid`. An unknown value reads as `free`. `paid` applies only when paid capacity is enabled and budgeted (see the scheduling page); otherwise it is downgraded to `free` and the output carries a note saying so.
 
-When GitHub reports that billing blocks Actions, the provider is marked unavailable. That is never treated as a code failure: the commit is handed to the next tier in `sched.auto.order` instead. An unreadable hosted state has its own code on Reference. `nself ci explain <job>` shows the reason on each hosted runner.
+When GitHub reports that billing blocks Actions (a run note saying the job was not started because payments failed or the spending limit needs raising), the provider is marked unavailable. That is never treated as a code failure: the commit is handed to the next tier in `sched.auto.order` instead. An unreadable hosted state has its own code on Reference. `nself ci explain <job>` shows the reason on each hosted runner.
 
 This page covers only what ships today in `nself ci`; anything not listed here is not yet available.

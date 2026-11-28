@@ -6,7 +6,8 @@ package hostedtier
 // Outputs: Result.
 // Constraints: reads only; timers are keyed to the check run's own timestamps; a red hosted result
 //          stays red; a billing-blocked annotation marks the provider unavailable and is never a
-//          code failure; a run of another app or name is ignored.
+//          code failure; a skipped or neutral conclusion hands over as not-run; a run of another
+//          app or name is ignored.
 
 import (
 	"context"
@@ -23,8 +24,9 @@ type Observer struct {
 }
 
 // billingMarkers are lower-case fragments of the annotation GitHub writes when an account's
-// billing blocks Actions.
-var billingMarkers = []string{"payments have failed", "spending limit", "billing"}
+// billing blocks Actions. A billing annotation must contain "the job was not started" AND
+// at least one of these markers.
+var billingMarkers = []string{"payments have failed", "spending limit"}
 
 // Decide returns the decision for sha, pushed at pushed.
 func (o *Observer) Decide(ctx context.Context, sha string, pushed time.Time) Result {
@@ -67,21 +69,28 @@ func (o *Observer) Decide(ctx context.Context, sha string, pushed time.Time) Res
 }
 
 func (o *Observer) completed(ctx context.Context, r Result, run CheckRun, cfg Config, now time.Time) Result {
+	// Check for billing-blocked first for non-success conclusions
+	if run.Conclusion != "success" {
+		notes, err := o.Funnel.Annotations(ctx, run.ID)
+		r.Requests++
+		if err == nil && billing(notes) {
+			if o.Breaker != nil {
+				o.Breaker.MarkBlocked(now.Add(DefaultRunning))
+			}
+			return r.hand(ReasonBilling)
+		}
+	}
+
 	switch run.Conclusion {
-	case "success", "neutral", "skipped":
+	case "success":
 		r.Residual = append([]string(nil), cfg.Residual...)
 		return r.with(Use, ReasonSuccess)
+	case "neutral", "skipped":
+		return r.hand(ReasonNotRun)
 	case "cancelled":
 		return r.hand(ReasonCancelled)
 	}
-	notes, err := o.Funnel.Annotations(ctx, run.ID)
-	r.Requests++
-	if err == nil && billing(notes) {
-		if o.Breaker != nil {
-			o.Breaker.MarkBlocked(now.Add(DefaultRunning))
-		}
-		return r.hand(ReasonBilling)
-	}
+	// Other conclusions (failure, timed_out, etc.) stay as code failures
 	r.Residual = append([]string(nil), cfg.Residual...)
 	return r.with(Use, ReasonFailure) // a red hosted result stays red
 }
@@ -107,6 +116,9 @@ func pick(runs []CheckRun, cfg Config) (CheckRun, bool) {
 func billing(notes []string) bool {
 	for _, n := range notes {
 		low := strings.ToLower(n)
+		if !strings.Contains(low, "the job was not started") {
+			continue
+		}
 		for _, m := range billingMarkers {
 			if strings.Contains(low, m) {
 				return true
