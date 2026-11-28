@@ -60,7 +60,7 @@ func TestConformanceA4Hosted(t *testing.T) {
 		}
 	}
 	// billing blocked: the first call hands over, the breaker window then makes no request at all
-	f := &funnel{runs: []hostedtier.CheckRun{hostedRun("completed", "failure", at)}, notes: map[int64][]string{7: {"recent account payments have failed or your spending limit needs to be increased"}}}
+	f := &funnel{runs: []hostedtier.CheckRun{hostedRun("completed", "failure", at)}, notes: map[int64][]string{7: {"The job was not started because recent account payments have failed or your spending limit needs to be increased."}}}
 	o := observe(f)
 	first := o.Decide(context.Background(), "sha", at)
 	if first.Decision != hostedtier.HandOver || first.Reason != hostedtier.ReasonBilling {
